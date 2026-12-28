@@ -22,11 +22,19 @@ def save_json(data, dir_path):
                 f.write(json.dumps(line, ensure_ascii=False) + "\n")
 
 def decode_json(json_str):
-    json_str = json_str.strip('```JSON\n').strip('```json\n').strip('\n```')
-    json_str = json_str.replace('\n', '').replace('False', 'false').replace('True', 'true')
+    json_str = json_str.strip()
+    if json_str.startswith("```") and json_str.endswith("```"):
+        json_str = re.sub(r"^```(?:json)?", "", json_str[:-3], flags=re.IGNORECASE)
+    # Some judges emit Python booleans. Leave quoted strings, including
+    # escaped quotes in the explanation, unchanged.
+    json_str = re.sub(
+        r'"(?:[^"\\]|\\.)*"|\b(?:True|False)\b',
+        lambda m: m[0] if m[0].startswith('"') else m[0].lower(),
+        json_str,
+    )
     try:
         return json.loads(json_str)
-    except:
+    except json.JSONDecodeError:
         return None
 
 
