@@ -7,6 +7,7 @@ import argparse
 
 def basic_metric(result_dir):
     results = load_json(result_dir)
+    domain_totals = Counter()
     domain_success = defaultdict(int)
     domain_turn_count = defaultdict(lambda: [0, 0])
     domain_call_count = defaultdict(lambda: [0, 0])
@@ -14,6 +15,7 @@ def basic_metric(result_dir):
     correct_score_count = defaultdict(lambda: [0, 0])
     for result in results:
         domain = result['id'].rsplit("-", 1)[0]
+        domain_totals[domain] += 1
         if result['message'] == "Success.":
             domain_success[domain] += 1
         domain_turn_count[domain][0] += result['count_dict']['success_turn_num']
@@ -33,12 +35,13 @@ def basic_metric(result_dir):
             correct_score_count[domain][0] += result["resp_eval"]['correct']['score']
             correct_score_count[domain][1] += 1
 
-    domain_success_rate = {k: v / 150 * 100 if k != "Cross" else v / 400 * 100 for k, v in domain_success.items()}
+    domain_success_rate = {k: domain_success[k] / count * 100 for k, count in domain_totals.items()}
     domain_turn_acc = {k: v[0] / v[1] * 100 if v[1] != 0 else 0 for k, v in domain_turn_count.items()}
     domain_call_acc = {k: v[0] / v[1] * 100 if v[1] != 0 else 0 for k, v in domain_call_count.items()}
 
-    overall_success = sum(domain_success.values()) / 1000 * 100
-    overall_call_acc = sum([v[0] for v in domain_call_count.values()]) / sum([v[1] for v in domain_call_count.values()]) * 100
+    overall_success = sum(domain_success.values()) / len(results) * 100 if results else 0
+    total_calls = sum(v[1] for v in domain_call_count.values())
+    overall_call_acc = sum(v[0] for v in domain_call_count.values()) / total_calls * 100 if total_calls else 0
 
     complete_score, complete_total = 0, 0
     for k, v in complete_score_count.items():
@@ -53,6 +56,7 @@ def basic_metric(result_dir):
     correct_score_avg = correct_score / correct_total if correct_total != 0 else 0
 
     
+    print(f"Evaluated samples: {len(results)}")
     print(f"Domain Success Rate: {domain_success_rate}")
     # print(f"Domain Turn Accuracy: {domain_turn_acc}")
     print(f"Domain Call Accuracy: {domain_call_acc}")
